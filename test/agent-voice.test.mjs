@@ -13,6 +13,7 @@ import {
   DEFAULTS,
   EXIT_HELP,
   PLAN_UNCONFIRMED_HELP,
+  VERIFY_EMAIL_HELP,
   commandMode,
   eventToSpeech,
   loadConfig,
@@ -105,9 +106,9 @@ test("project settings apply to subfolders and override the default", () => {
 });
 
 test("speakArgs uses play-only speech and adds only changed values", () => {
-  assert.deepEqual(speakArgs({ ...DEFAULTS }), ["speak", "--follow", "--play", "--voice", "sonic_cedar", "--language", "English"]);
+  assert.deepEqual(speakArgs({ ...DEFAULTS }), ["speak", "--follow", "--play", "--voice", "sonic_cedar", "--language", "English", "--format", "json"]);
   assert.deepEqual(speakArgs({ ...DEFAULTS, speed: 1.2, language: "auto" }), [
-    "speak", "--follow", "--play", "--voice", "sonic_cedar", "--speed", "1.2",
+    "speak", "--follow", "--play", "--voice", "sonic_cedar", "--speed", "1.2", "--format", "json",
   ]);
 });
 
@@ -155,7 +156,7 @@ process.stdin.on("end", () => {
   assert.ok(Date.now() - started < 3000, "the hook must return at once");
   for (let i = 0; i < 50 && !existsSync(capture); i++) await new Promise((r) => setTimeout(r, 100));
   const got = JSON.parse(readFileSync(capture, "utf8"));
-  assert.deepEqual(got.args, ["speak", "--follow", "--play", "--voice", "sonic_cedar", "--language", "English"]);
+  assert.deepEqual(got.args, ["speak", "--follow", "--play", "--voice", "sonic_cedar", "--language", "English", "--format", "json"]);
   assert.equal(got.stdin, "I added the export button.\n");
   for (let i = 0; i < 50 && !existsSync(join(dir, "last.json")); i++) await new Promise((r) => setTimeout(r, 100));
   const last = JSON.parse(readFileSync(join(dir, "last.json"), "utf8"));
@@ -180,9 +181,10 @@ test("a hook with bad input exits 0 and prints nothing", () => {
   assert.equal(res.stdout, "");
 });
 
-// A fake vois-cli. "speak" stops with exit 7 and the message of Vois Studio. "status" gives FAKE_STATUS,
-// and "license status" gives FAKE_LICENSE. FAKE_SPEAK_EXIT and FAKE_SPEAK_ERROR replace the exit code
-// and the error text of "speak".
+// A fake vois-cli. "speak" stops with exit 7 and the JSON error of Vois Studio on stderr. "status" gives
+// FAKE_STATUS (FAKE_STATUS_EXIT sets its exit code), and "license status" gives FAKE_LICENSE.
+// FAKE_SPEAK_EXIT, FAKE_SPEAK_ERROR and FAKE_SPEAK_REASON replace the exit code, the message and
+// data.reason of "speak".
 function licenseRefusedCli(dir) {
   const fake = join(dir, "fake-vois-cli");
   writeFileSync(
@@ -190,7 +192,7 @@ function licenseRefusedCli(dir) {
     `#!/usr/bin/env node
 if (process.argv[2] === "status") {
   process.stdout.write(process.env.FAKE_STATUS || "{}");
-  process.exit(0);
+  process.exit(Number(process.env.FAKE_STATUS_EXIT || 0));
 }
 if (process.argv[2] === "license" && process.argv[3] === "status") {
   process.stdout.write(process.env.FAKE_LICENSE || '{"access":"unregistered","message":null}');
@@ -198,8 +200,11 @@ if (process.argv[2] === "license" && process.argv[3] === "status") {
 }
 process.stdin.resume();
 process.stdin.on("end", () => {
-  const error = process.env.FAKE_SPEAK_ERROR || "Agent speech needs a valid Vois Studio license. Register in Vois Studio or run 'vois-cli license activate'.";
-  process.stderr.write("Error: " + error + "\\n");
+  const message = process.env.FAKE_SPEAK_ERROR || "Agent speech needs a valid Vois Studio license. Register in Vois Studio or run 'vois-cli license activate'.";
+  const data = { feature: "agent_speech" };
+  if (process.env.FAKE_SPEAK_REASON) data.reason = process.env.FAKE_SPEAK_REASON;
+  if (process.argv.includes("json")) process.stderr.write(JSON.stringify({ error: { code: -32005, message, data } }, null, 2) + "\\n");
+  else process.stderr.write("Error: " + message + "\\n");
   process.exit(Number(process.env.FAKE_SPEAK_EXIT || 7));
 });
 `,
@@ -248,5 +253,27 @@ test("exit 5 shows the text of vois-cli, not the license help", { skip: process.
   const error = "1 phrase(s) failed: Vois Studio couldn't confirm your paid plan. Connect to the internet and retry.";
   const { last } = testWithStatus({ next_action: "ready" }, { FAKE_SPEAK_EXIT: "5", FAKE_SPEAK_ERROR: error });
   assert.equal(last.code, 5);
-  assert.equal(last.message, `Error: ${error}`);
+  assert.equal(last.message, error);
+});
+
+test("exit 7 with plan_unconfirmed keeps the refusal of speak, also when a new status check confirms the plan", { skip: process.platform === "win32" }, () => {
+  const message = "Vois Studio couldn't confirm your paid plan. Connect to the internet and retry.";
+  const { last } = testWithStatus({ next_action: "ready" }, { FAKE_SPEAK_REASON: "plan_unconfirmed", FAKE_SPEAK_ERROR: message });
+  assert.equal(last.code, 7);
+  assert.equal(last.message, message);
+});
+
+test("exit 7 keeps the refusal of speak when the status check fails", { skip: process.platform === "win32" }, () => {
+  const { last } = testWithStatus({}, { FAKE_STATUS_EXIT: "2" });
+  assert.equal(last.code, 7);
+  assert.match(last.message, /^Agent speech needs a valid Vois Studio license/);
+  assert.notEqual(last.message, EXIT_HELP[7]);
+});
+
+test("exit 7 for an email check keeps the email address out of last.json", { skip: process.platform === "win32" }, () => {
+  const license = { access: "verification_required", message: "Verify someone@example.com in Vois Studio to continue." };
+  const { last } = testWithStatus({ next_action: "register", license_valid: false }, { FAKE_LICENSE: JSON.stringify(license) });
+  assert.equal(last.code, 7);
+  assert.equal(last.message, VERIFY_EMAIL_HELP);
+  assert.doesNotMatch(JSON.stringify(last), /@/);
 });

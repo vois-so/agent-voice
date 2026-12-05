@@ -7,7 +7,7 @@ agent-voice operates only on your computer. It does not send data to a server.
 - The last reply of your agent, when the agent stops.
 - The type of notification, when the agent waits for you.
 - Its settings file.
-- The result of `vois-cli status`, only when Vois Studio refuses to speak because of the license (exit code 7). If `next_action` in this result is `register`, agent-voice also reads the result of `vois-cli license status`. It uses these results to show the cause and does not keep them.
+- The result of `vois-cli status`, only when Vois Studio refuses to speak because of the license (exit code 7). If `next_action` in this result is `register`, agent-voice also reads the result of `vois-cli license status`. It uses these results to show the cause. agent-voice keeps only the text that it shows in `last.json`, with the time and the exit code. For an email check, this text is "Vois Studio must check your email address. Open Vois Studio to continue." It does not keep your email address.
 
 ## What agent-voice does with the reply
 
