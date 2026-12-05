@@ -15,7 +15,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const VERSION = "0.1.2";
+export const VERSION = "0.1.3";
 const SCRIPT = fileURLToPath(import.meta.url);
 
 export const SONIC_VOICES = [
@@ -46,7 +46,7 @@ export const EXIT_HELP = {
   1: "Vois Studio did not answer. Open Vois Studio and try again.",
   2: "Vois Studio is not open. Open Vois Studio, or start the service with: vois-cli service start",
   3: "vois-cli did not accept the settings. Run: agent-voice status",
-  7: "A Vois Studio license is necessary. Get a Free license at https://vois.so/download, then open Vois Studio.",
+  7: "A Vois Studio license is necessary. Activate your license key with: vois-cli license activate. Or get a Free license at https://vois.so/download?utm_source=github&utm_medium=agent-voice&utm_campaign=oss. Then open Vois Studio.",
   9: "Vois Studio did not answer in time. Open Vois Studio and try again.",
   10: "The Sonic queue was full. The next message tries again.",
   11: "The computer did not have sufficient free memory for Sonic.",
@@ -54,9 +54,74 @@ export const EXIT_HELP = {
   13: "Sonic is not available to download yet.",
   64: "vois-cli did not accept the voice or the language. Run: agent-voice status",
   130: "The speech was stopped.",
-  ENOENT: "vois-cli was not found. Install Vois Studio from https://vois.so/download, or set VOIS_CLI to the full path of vois-cli.",
+  ENOENT: "vois-cli was not found. Install Vois Studio from https://vois.so/download?utm_source=github&utm_medium=agent-voice&utm_campaign=oss, or set VOIS_CLI to the full path of vois-cli.",
   TIMEOUT: "The speech took too long and was stopped.",
 };
+
+// Before Vois Studio 2.6.5, exit 7 from "vois-cli speak" had the same message for no license and
+// for a paid plan that Vois Studio cannot make sure of (offline after the grace period).
+// "vois-cli status" tells them apart: the second gives next_action "connect_and_retry".
+export const PLAN_UNCONFIRMED_HELP = "Vois Studio could not confirm your plan. Connect to the internet. Then open Vois Studio.";
+
+// Exit 7 with no refusal text, and the status checks did not find the cause. This is not the Free
+// license help: only a "license status" result of "unregistered" shows that there is no license.
+export const LICENSE_UNKNOWN_HELP = "Vois Studio did not speak because of the license. Open Vois Studio. Examine the license in Settings > License.";
+
+// "vois-cli license status" gives an email address in the message of an email check. agent-voice
+// keeps this text in last.json, so it does not keep the address.
+export const VERIFY_EMAIL_HELP = "Vois Studio must check your email address. Open Vois Studio to continue.";
+
+// The JSON error that "vois-cli speak --format json" writes on stderr, or null.
+function speakError(stderr) {
+  try {
+    return JSON.parse(stderr).error || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Gives the result of "vois-cli <args> --format json" as an object, or null. */
+function readCliJson(cli, args, { timeoutMs = 20000 } = {}) {
+  return new Promise((done) => {
+    let out = "";
+    const child = spawn(cli, [...args, "--format", "json"], { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
+    const timer = setTimeout(() => child.kill(), timeoutMs);
+    child.stdout.on("data", (d) => {
+      out += d;
+    });
+    child.on("error", () => {
+      clearTimeout(timer);
+      done(null);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      try {
+        done(code === 0 ? JSON.parse(out) : null);
+      } catch {
+        done(null);
+      }
+    });
+  });
+}
+
+/** The help for exit 7 of "vois-cli speak". "refusal" is the JSON error of speak, or null. */
+export async function licenseHelp(cli, refusal = null) {
+  // Vois Studio 2.6.5 and after: the refusal gives data.reason plan_unconfirmed and the message to
+  // connect. A new status check cannot change this result.
+  if (refusal?.data?.reason === "plan_unconfirmed") return refusal.message || PLAN_UNCONFIRMED_HELP;
+  const status = await readCliJson(cli, ["status"]);
+  // The message tells the user to connect to the internet.
+  if (status?.next_action === "connect_and_retry") return status.message || PLAN_UNCONFIRMED_HELP;
+  if (status?.next_action === "register") {
+    const license = await readCliJson(cli, ["license", "status"]);
+    if (license?.access === "verification_required") return VERIFY_EMAIL_HELP;
+    if (license?.access === "validation_unavailable" && license.message) return license.message;
+    // Only "unregistered" shows that the computer has no license.
+    if (license?.access === "unregistered") return EXIT_HELP[7];
+  }
+  // The checks did not find the cause. Keep the refusal of speak.
+  return refusal?.message || LICENSE_UNKNOWN_HELP;
+}
 
 // ---------------------------------------------------------------- settings
 
@@ -261,6 +326,7 @@ export function speakArgs(settings) {
   const speed = Number(settings.speed);
   if (Number.isFinite(speed) && speed !== 1) args.push("--speed", String(speed));
   if (settings.language && settings.language !== "auto") args.push("--language", settings.language);
+  args.push("--format", "json");
   return args;
 }
 
@@ -271,12 +337,13 @@ export function runSpeak(text, settings, { timeoutMs = 120000 } = {}) {
     if (!cli) return done({ code: "ENOENT", message: EXIT_HELP.ENOENT });
     let stderr = "";
     let settled = false;
-    const finish = (code, extra) => {
+    const finish = async (code, extra) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      const help = EXIT_HELP[code];
-      done({ code, message: help || extra || stderr.trim().slice(-400) || `vois-cli stopped with code ${code}.` });
+      const refusal = speakError(stderr);
+      const help = code === 7 ? await licenseHelp(cli, refusal) : EXIT_HELP[code];
+      done({ code, message: help || extra || refusal?.message || stderr.trim().slice(-400) || `vois-cli stopped with code ${code}.` });
     };
     const child = spawn(cli, speakArgs(settings), {
       stdio: ["pipe", "ignore", "pipe"],
