@@ -4,8 +4,8 @@
 
 - Agrees with Vois Studio 2.6.5. See the [Vois Studio changelog](https://vois.so/changelog?utm_source=github&utm_medium=agent-voice&utm_campaign=oss). The flags of `vois-cli speak`, the Sonic voices and the paths of vois-cli did not change.
 - `vois-cli speak` runs with `--format json`. On exit code 7, agent-voice reads the JSON error first. For `data.reason: "plan_unconfirmed"`, it shows that message, also if a new status check gives a different result.
-- Then agent-voice reads `vois-cli status`. For `next_action: "connect_and_retry"`, it shows the message of Vois Studio, or "Vois Studio could not confirm your plan. Connect to the internet, then open Vois Studio." Before, it told this user to get a Free license.
-- For `register`, agent-voice reads `vois-cli license status`. For `validation_unavailable`, it shows the `message` of Vois Studio, for example for a deactivation that is not complete. For `verification_required`, it shows a message with no email address. It gives the Free license help only for `unregistered`. If the checks do not find the cause, it shows the refusal of `vois-cli speak`.
+- Then agent-voice reads `vois-cli status`. For `next_action: "connect_and_retry"`, it shows the message of Vois Studio, or "Vois Studio could not confirm your plan. Connect to the internet. Then open Vois Studio." Before, it told this user to get a Free license.
+- For `register`, agent-voice reads `vois-cli license status`. For `validation_unavailable`, it shows the `message` of Vois Studio, for example for a deactivation that is not complete. For `verification_required`, it shows a message with no email address. It gives the Free license help only for `unregistered`. If the checks do not find the cause, it shows the refusal of `vois-cli speak`. If there is no refusal text, it tells the user to examine the license in Settings > License.
 - The README has steps for a deactivation that is not complete and for a license file that Vois Studio cannot read. It also has steps for an email check and for "phrase(s) failed" (exit code 5).
 
 ## 0.1.2

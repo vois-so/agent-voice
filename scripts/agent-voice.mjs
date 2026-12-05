@@ -54,14 +54,18 @@ export const EXIT_HELP = {
   13: "Sonic is not available to download yet.",
   64: "vois-cli did not accept the voice or the language. Run: agent-voice status",
   130: "The speech was stopped.",
-  ENOENT: "vois-cli was not found. Install Vois Studio from https://vois.so/download, or set VOIS_CLI to the full path of vois-cli.",
+  ENOENT: "vois-cli was not found. Install Vois Studio from https://vois.so/download?utm_source=github&utm_medium=agent-voice&utm_campaign=oss, or set VOIS_CLI to the full path of vois-cli.",
   TIMEOUT: "The speech took too long and was stopped.",
 };
 
 // Before Vois Studio 2.6.5, exit 7 from "vois-cli speak" had the same message for no license and
 // for a paid plan that Vois Studio cannot make sure of (offline after the grace period).
 // "vois-cli status" tells them apart: the second gives next_action "connect_and_retry".
-export const PLAN_UNCONFIRMED_HELP = "Vois Studio could not confirm your plan. Connect to the internet, then open Vois Studio.";
+export const PLAN_UNCONFIRMED_HELP = "Vois Studio could not confirm your plan. Connect to the internet. Then open Vois Studio.";
+
+// Exit 7 with no refusal text, and the status checks did not find the cause. This is not the Free
+// license help: only a "license status" result of "unregistered" shows that there is no license.
+export const LICENSE_UNKNOWN_HELP = "Vois Studio did not speak because of the license. Open Vois Studio. Examine the license in Settings > License.";
 
 // "vois-cli license status" gives an email address in the message of an email check. agent-voice
 // keeps this text in last.json, so it does not keep the address.
@@ -116,7 +120,7 @@ export async function licenseHelp(cli, refusal = null) {
     if (license?.access === "unregistered") return EXIT_HELP[7];
   }
   // The checks did not find the cause. Keep the refusal of speak.
-  return refusal?.message || EXIT_HELP[7];
+  return refusal?.message || LICENSE_UNKNOWN_HELP;
 }
 
 // ---------------------------------------------------------------- settings

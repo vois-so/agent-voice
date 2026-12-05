@@ -22,4 +22,4 @@ The two files are in `~/.config/agent-voice/`. On Windows, they are in `%APPDATA
 
 ## Vois Studio
 
-Vois Studio has its own [privacy policy](https://vois.so/legal/privacy).
+Vois Studio has its own [privacy policy](https://vois.so/legal/privacy?utm_source=github&utm_medium=agent-voice&utm_campaign=oss).

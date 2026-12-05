@@ -1,6 +1,6 @@
 {
   "name": "agent-voice",
-  "owner": { "name": "Vois Studio", "url": "https://vois.so" },
+  "owner": { "name": "Vois Studio", "url": "https://vois.so/?utm_source=github&utm_medium=agent-voice&utm_campaign=oss" },
   "metadata": { "description": "agent-voice from Vois Studio: your AI agent speaks at the end of a task." },
   "plugins": [
     {

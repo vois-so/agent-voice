@@ -83,9 +83,10 @@ Type `/agent-voice:voice status` in Claude Code, or use `node scripts/agent-voic
 | "Vois Studio is not open" | Open Vois Studio, or start the service with `vois-cli service start`. |
 | "A Vois Studio license is necessary" | Activate your license key with `vois-cli license activate`. Or get a Free license at [vois.so/download](https://vois.so/download?utm_source=github&utm_medium=agent-voice&utm_campaign=oss) and open Vois Studio. |
 | "couldn't confirm your paid plan" or "could not confirm your plan" | Vois Studio cannot examine your paid plan online. Connect the computer to the internet. Then open Vois Studio. A new license is not necessary. |
-| "did not complete the deactivation", "released this device" or "cannot make sure that the license on this device is active" | A deactivation of the license on this computer is not complete. If the message tells you to connect to the internet, connect first. Then open Vois Studio and select "Try again" on the "Deactivation is not complete" screen. Do not use `vois-cli license deactivate` again, because a different license can be active at this time. |
+| "did not complete the deactivation", "released this device" or "cannot make sure that the license on this device is active" | A deactivation of the license on this computer is not complete. If the message tells you to connect to the internet, connect first. Then open Vois Studio. Select "Try again" on the "Deactivation is not complete" screen. Do not use `vois-cli license deactivate` again, because a different license can be active at this time. |
 | "cannot read the license on this device" | Vois Studio could not read the license file. Try again. This message is not about a deactivation. Do not deactivate the license. |
 | "must check your email address" | Open Vois Studio and do the email check that it shows. |
+| "did not speak because of the license" | Open Vois Studio. Examine the license in Settings > License. |
 | "phrase(s) failed" | Vois Studio stopped the voice after it started. Read the text after "failed:". If that text is in this table, do the step for it. |
 | "vois-cli did not accept the voice or the language" | Select a voice from `voices`, and a language that Sonic speaks, or `auto`. |
 

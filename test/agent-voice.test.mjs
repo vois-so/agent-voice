@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import {
   DEFAULTS,
   EXIT_HELP,
+  LICENSE_UNKNOWN_HELP,
   PLAN_UNCONFIRMED_HELP,
   VERIFY_EMAIL_HELP,
   commandMode,
@@ -203,7 +204,7 @@ process.stdin.on("end", () => {
   const message = process.env.FAKE_SPEAK_ERROR || "Agent speech needs a valid Vois Studio license. Register in Vois Studio or run 'vois-cli license activate'.";
   const data = { feature: "agent_speech" };
   if (process.env.FAKE_SPEAK_REASON) data.reason = process.env.FAKE_SPEAK_REASON;
-  if (process.argv.includes("json")) process.stderr.write(JSON.stringify({ error: { code: -32005, message, data } }, null, 2) + "\\n");
+  if (process.argv.includes("json") && !process.env.FAKE_SPEAK_PLAIN) process.stderr.write(JSON.stringify({ error: { code: -32005, message, data } }, null, 2) + "\\n");
   else process.stderr.write("Error: " + message + "\\n");
   process.exit(Number(process.env.FAKE_SPEAK_EXIT || 7));
 });
@@ -268,6 +269,13 @@ test("exit 7 keeps the refusal of speak when the status check fails", { skip: pr
   assert.equal(last.code, 7);
   assert.match(last.message, /^Agent speech needs a valid Vois Studio license/);
   assert.notEqual(last.message, EXIT_HELP[7]);
+});
+
+test("exit 7 with no refusal text and a failed status check does not give the Free license help", { skip: process.platform === "win32" }, () => {
+  const { last } = testWithStatus({}, { FAKE_STATUS_EXIT: "2", FAKE_SPEAK_PLAIN: "1" });
+  assert.equal(last.code, 7);
+  assert.equal(last.message, LICENSE_UNKNOWN_HELP);
+  assert.doesNotMatch(last.message, /Free license/);
 });
 
 test("exit 7 for an email check keeps the email address out of last.json", { skip: process.platform === "win32" }, () => {
