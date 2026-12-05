@@ -7,6 +7,7 @@ agent-voice operates only on your computer. It does not send data to a server.
 - The last reply of your agent, when the agent stops.
 - The type of notification, when the agent waits for you.
 - Its settings file.
+- The result of `vois-cli status`, only when Vois Studio refuses to speak because of the license (exit code 7). If `next_action` in this result is `register`, agent-voice also reads the result of `vois-cli license status`. It uses these results to show the cause and does not keep them.
 
 ## What agent-voice does with the reply
 

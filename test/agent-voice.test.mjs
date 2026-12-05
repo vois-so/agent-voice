@@ -11,6 +11,8 @@ import { fileURLToPath } from "node:url";
 
 import {
   DEFAULTS,
+  EXIT_HELP,
+  PLAN_UNCONFIRMED_HELP,
   commandMode,
   eventToSpeech,
   loadConfig,
@@ -176,4 +178,75 @@ test("a hook with bad input exits 0 and prints nothing", () => {
   const res = spawnSync(process.execPath, [SCRIPT, "hook", "claude", "stop"], { input: "not json", env: baseEnv, encoding: "utf8" });
   assert.equal(res.status, 0);
   assert.equal(res.stdout, "");
+});
+
+// A fake vois-cli. "speak" stops with exit 7 and the message of Vois Studio. "status" gives FAKE_STATUS,
+// and "license status" gives FAKE_LICENSE. FAKE_SPEAK_EXIT and FAKE_SPEAK_ERROR replace the exit code
+// and the error text of "speak".
+function licenseRefusedCli(dir) {
+  const fake = join(dir, "fake-vois-cli");
+  writeFileSync(
+    fake,
+    `#!/usr/bin/env node
+if (process.argv[2] === "status") {
+  process.stdout.write(process.env.FAKE_STATUS || "{}");
+  process.exit(0);
+}
+if (process.argv[2] === "license" && process.argv[3] === "status") {
+  process.stdout.write(process.env.FAKE_LICENSE || '{"access":"unregistered","message":null}');
+  process.exit(0);
+}
+process.stdin.resume();
+process.stdin.on("end", () => {
+  const error = process.env.FAKE_SPEAK_ERROR || "Agent speech needs a valid Vois Studio license. Register in Vois Studio or run 'vois-cli license activate'.";
+  process.stderr.write("Error: " + error + "\\n");
+  process.exit(Number(process.env.FAKE_SPEAK_EXIT || 7));
+});
+`,
+  );
+  chmodSync(fake, 0o755);
+  return fake;
+}
+
+function testWithStatus(status, vars = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "agent-voice-license-"));
+  const env = { ...baseEnv, VOIS_CLI: licenseRefusedCli(dir), AGENT_VOICE_HOME: dir, FAKE_STATUS: JSON.stringify(status), ...vars };
+  const res = spawnSync(process.execPath, [SCRIPT, "test", "Hello."], { env, encoding: "utf8" });
+  const last = JSON.parse(readFileSync(join(dir, "last.json"), "utf8"));
+  return { res, last };
+}
+
+test("exit 7 for a paid plan that Vois Studio cannot confirm tells the user to connect", { skip: process.platform === "win32" }, () => {
+  const message = "Vois Studio couldn't confirm your paid plan. Connect to the internet and retry.";
+  const { res, last } = testWithStatus({ next_action: "connect_and_retry", purchase_url: null, message });
+  assert.equal(res.status, 1);
+  assert.equal(last.code, 7);
+  assert.equal(last.message, message);
+  assert.match(res.stdout, /test failed \(7\)\. Vois Studio couldn't confirm your paid plan/);
+  assert.doesNotMatch(res.stdout, /Free license/);
+});
+
+test("exit 7 with connect_and_retry and no status message uses the agent-voice text", { skip: process.platform === "win32" }, () => {
+  const { last } = testWithStatus({ next_action: "connect_and_retry", purchase_url: null });
+  assert.equal(last.message, PLAN_UNCONFIRMED_HELP);
+});
+
+test("exit 7 with no license keeps the Free license help", { skip: process.platform === "win32" }, () => {
+  const { last } = testWithStatus({ next_action: "register", license_valid: false });
+  assert.equal(last.message, EXIT_HELP[7]);
+});
+
+test("exit 7 for a deactivation that is not complete shows the license status message", { skip: process.platform === "win32" }, () => {
+  const message = "The license server did not complete the deactivation of this device. Try again.";
+  const license = { access: "validation_unavailable", message };
+  const { last } = testWithStatus({ next_action: "register", license_valid: false }, { FAKE_LICENSE: JSON.stringify(license) });
+  assert.equal(last.code, 7);
+  assert.equal(last.message, message);
+});
+
+test("exit 5 shows the text of vois-cli, not the license help", { skip: process.platform === "win32" }, () => {
+  const error = "1 phrase(s) failed: Vois Studio couldn't confirm your paid plan. Connect to the internet and retry.";
+  const { last } = testWithStatus({ next_action: "ready" }, { FAKE_SPEAK_EXIT: "5", FAKE_SPEAK_ERROR: error });
+  assert.equal(last.code, 5);
+  assert.equal(last.message, `Error: ${error}`);
 });

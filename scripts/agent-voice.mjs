@@ -15,7 +15,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const VERSION = "0.1.2";
+export const VERSION = "0.1.3";
 const SCRIPT = fileURLToPath(import.meta.url);
 
 export const SONIC_VOICES = [
@@ -57,6 +57,52 @@ export const EXIT_HELP = {
   ENOENT: "vois-cli was not found. Install Vois Studio from https://vois.so/download, or set VOIS_CLI to the full path of vois-cli.",
   TIMEOUT: "The speech took too long and was stopped.",
 };
+
+// Before Vois Studio 2.6.5, exit 7 from "vois-cli speak" had the same message for no license and
+// for a paid plan that Vois Studio cannot make sure of (offline after the grace period).
+// "vois-cli status" tells them apart: the second gives next_action "connect_and_retry".
+export const PLAN_UNCONFIRMED_HELP = "Vois Studio could not confirm your plan. Connect to the internet, then open Vois Studio.";
+
+// A license that Vois Studio does not accept at this time, for example a deactivation that is not
+// complete. "vois-cli status" then gives next_action "register", and "vois-cli license status"
+// gives the cause in "message".
+const LICENSE_NOT_ACCEPTED = new Set(["validation_unavailable", "verification_required"]);
+
+/** Gives the result of "vois-cli <args> --format json" as an object, or null. */
+function readCliJson(cli, args, { timeoutMs = 20000 } = {}) {
+  return new Promise((done) => {
+    let out = "";
+    const child = spawn(cli, [...args, "--format", "json"], { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
+    const timer = setTimeout(() => child.kill(), timeoutMs);
+    child.stdout.on("data", (d) => {
+      out += d;
+    });
+    child.on("error", () => {
+      clearTimeout(timer);
+      done(null);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      try {
+        done(code === 0 ? JSON.parse(out) : null);
+      } catch {
+        done(null);
+      }
+    });
+  });
+}
+
+/** The help for exit 7 of "vois-cli speak". */
+export async function licenseHelp(cli) {
+  const status = await readCliJson(cli, ["status"]);
+  // The message tells the user to connect to the internet.
+  if (status?.next_action === "connect_and_retry") return status.message || PLAN_UNCONFIRMED_HELP;
+  if (status?.next_action === "register") {
+    const license = await readCliJson(cli, ["license", "status"]);
+    if (LICENSE_NOT_ACCEPTED.has(license?.access) && license.message) return license.message;
+  }
+  return EXIT_HELP[7];
+}
 
 // ---------------------------------------------------------------- settings
 
@@ -271,11 +317,11 @@ export function runSpeak(text, settings, { timeoutMs = 120000 } = {}) {
     if (!cli) return done({ code: "ENOENT", message: EXIT_HELP.ENOENT });
     let stderr = "";
     let settled = false;
-    const finish = (code, extra) => {
+    const finish = async (code, extra) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      const help = EXIT_HELP[code];
+      const help = code === 7 ? await licenseHelp(cli) : EXIT_HELP[code];
       done({ code, message: help || extra || stderr.trim().slice(-400) || `vois-cli stopped with code ${code}.` });
     };
     const child = spawn(cli, speakArgs(settings), {

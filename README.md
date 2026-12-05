@@ -81,7 +81,10 @@ Type `/agent-voice:voice status` in Claude Code, or use `node scripts/agent-voic
 | --- | --- |
 | "vois-cli was not found" | Install Vois Studio. If it is in a different folder, set `VOIS_CLI` to the full path of `vois-cli`. |
 | "Vois Studio is not open" | Open Vois Studio, or start the service with `vois-cli service start`. |
-| "A Vois Studio license is necessary" | Get a Free license at [vois.so/download](https://vois.so/download?utm_source=github&utm_medium=agent-voice&utm_campaign=oss), then open Vois Studio. |
+| "A Vois Studio license is necessary" | Get a Free license at [vois.so/download](https://vois.so/download?utm_source=github&utm_medium=agent-voice&utm_campaign=oss), then open Vois Studio. When a subscription ends, Vois Studio removes the license from the computer. To continue, enter a correct license key or start a Free license. |
+| "couldn't confirm your paid plan" or "could not confirm your plan" | Vois Studio cannot examine your paid plan online. Connect the computer to the internet, then open Vois Studio. A new license is not necessary. |
+| "deactivation of this device" or "Vois Studio cannot ... on this device" | A deactivation of the license on this computer is not complete. Do `vois-cli license deactivate` again, or open Vois Studio and do the step that it shows. If the message tells you to connect to the internet, do that first. |
+| "phrase(s) failed" | Vois Studio stopped the voice after it started, for example because the license stopped. Read the text after "failed:" and find that text in this table. |
 | "vois-cli did not accept the voice or the language" | Select a voice from `voices`, and a language that Sonic speaks, or `auto`. |
 
 ## How it operates
