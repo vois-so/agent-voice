@@ -46,7 +46,7 @@ export const EXIT_HELP = {
   1: "Vois Studio did not answer. Open Vois Studio and try again.",
   2: "Vois Studio is not open. Open Vois Studio, or start the service with: vois-cli service start",
   3: "vois-cli did not accept the settings. Run: agent-voice status",
-  7: "A Vois Studio license is necessary. Activate your license key with: vois-cli license activate. Or get a Free license at https://vois.so/download?utm_source=github&utm_medium=agent-voice&utm_campaign=oss and open Vois Studio.",
+  7: "A Vois Studio license is necessary. Activate your license key with: vois-cli license activate. Or get a Free license at https://vois.so/download?utm_source=github&utm_medium=agent-voice&utm_campaign=oss. Then open Vois Studio.",
   9: "Vois Studio did not answer in time. Open Vois Studio and try again.",
   10: "The Sonic queue was full. The next message tries again.",
   11: "The computer did not have sufficient free memory for Sonic.",
