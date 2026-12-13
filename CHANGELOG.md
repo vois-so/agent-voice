@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4 (2026-12-13)
+
+- Agrees with Vois Studio 2.7.0. See the [Vois Studio changelog](https://vois.so/changelog?utm_source=github&utm_medium=agent-voice&utm_campaign=oss). The flags of `vois-cli speak`, the Sonic voices, the paths of vois-cli and the exit codes that agent-voice uses did not change.
+- Vois Studio 2.7.0 changes the message for exit code 11 (not sufficient free memory). agent-voice uses the exit code, not the message. A new test makes sure that the two messages give the same help.
+
 ## 0.1.3 (2026-12-05)
 
 - Agrees with Vois Studio 2.6.5. See the [Vois Studio changelog](https://vois.so/changelog?utm_source=github&utm_medium=agent-voice&utm_campaign=oss). The flags of `vois-cli speak`, the Sonic voices and the paths of vois-cli did not change.

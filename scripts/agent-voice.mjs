@@ -15,7 +15,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const VERSION = "0.1.3";
+export const VERSION = "0.1.4";
 const SCRIPT = fileURLToPath(import.meta.url);
 
 export const SONIC_VOICES = [
