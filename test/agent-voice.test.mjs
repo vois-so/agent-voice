@@ -257,6 +257,17 @@ test("exit 5 shows the text of vois-cli, not the license help", { skip: process.
   assert.equal(last.message, error);
 });
 
+test("exit 11 gives the memory help for the message of Vois Studio 2.7.0 and of earlier versions", { skip: process.platform === "win32" }, () => {
+  for (const error of [
+    "There is not sufficient free memory to load the Sonic engine. The engine must have approximately 2 GiB of free memory, but only 1 GiB is available. Close other apps or use the Fast engine.",
+    "Not enough free memory to load the Sonic engine. It needs about 2 GB free; 1 GB is available. Close other apps or use the Fast engine.",
+  ]) {
+    const { last } = testWithStatus({ next_action: "ready" }, { FAKE_SPEAK_EXIT: "11", FAKE_SPEAK_ERROR: error });
+    assert.equal(last.code, 11);
+    assert.equal(last.message, EXIT_HELP[11]);
+  }
+});
+
 test("exit 7 with plan_unconfirmed keeps the refusal of speak, also when a new status check confirms the plan", { skip: process.platform === "win32" }, () => {
   const message = "Vois Studio couldn't confirm your paid plan. Connect to the internet and retry.";
   const { last } = testWithStatus({ next_action: "ready" }, { FAKE_SPEAK_REASON: "plan_unconfirmed", FAKE_SPEAK_ERROR: message });
